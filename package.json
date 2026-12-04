@@ -20,7 +20,7 @@
     "@vercel/analytics": "2.0.1",
     "@vercel/speed-insights": "^2.1.1",
     "firebase": "^13.4.0",
-    "firebase-admin": "^14.5.0",
+    "firebase-admin": "^14.5.1",
     "jspdf": "^4.2.1",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.82.0",
