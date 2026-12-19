@@ -551,19 +551,20 @@ export default function ReportPage() {
       });
 
       // Selective Hybrid Payload: Keep map & query fields plaintext, store heavy text in c_data
+      // Clamp string fields to match firestore.rules schema constraints
       const firestorePayload = {
         id: finalReport.id,
         timestamp: finalReport.timestamp,
-        country: finalReport.country,
-        region: finalReport.region,
-        category: finalReport.category,
+        country: (finalReport.country || "Unknown").slice(0, 100),
+        region: (finalReport.region || "Unknown").slice(0, 100),
+        category: (finalReport.category || "Uncategorized").slice(0, 100),
         status: finalReport.status,
-        verificationScore: finalReport.verificationScore,
-        lat: finalReport.lat,
-        lng: finalReport.lng,
-        plusCode: finalReport.plusCode,
-        reportedToAuthorities: finalReport.reportedToAuthorities,
-        facilityName: finalReport.facilityName || null,
+        verificationScore: typeof finalReport.verificationScore === 'number' ? finalReport.verificationScore : 0,
+        ...(typeof finalReport.lat === 'number' && Number.isFinite(finalReport.lat) ? { lat: finalReport.lat } : {}),
+        ...(typeof finalReport.lng === 'number' && Number.isFinite(finalReport.lng) ? { lng: finalReport.lng } : {}),
+        plusCode: finalReport.plusCode ? String(finalReport.plusCode).slice(0, 50) : null,
+        reportedToAuthorities: Boolean(finalReport.reportedToAuthorities),
+        facilityName: finalReport.facilityName ? String(finalReport.facilityName).slice(0, 200) : null,
         c_data: compressedDetails,
       };
 
@@ -577,6 +578,9 @@ export default function ReportPage() {
 
       // Submit to Firestore if API key is set and not mocking
       if (!isMockMode && process.env.NEXT_PUBLIC_FIREBASE_API_KEY && process.env.NEXT_PUBLIC_FIREBASE_API_KEY !== 'your_api_key_here') {
+        if (!db) {
+          throw new Error("Database connection is not initialized. Please reload the page and try again.");
+        }
         const { doc, setDoc } = await import("firebase/firestore/lite");
         // We MUST await these, otherwise errors are swallowed and the user thinks it succeeded!
         await setDoc(doc(db, "reports", reportId), firestorePayload);

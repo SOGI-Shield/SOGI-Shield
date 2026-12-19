@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getDocument, updateDocumentStatus } from '@/lib/edgeFirebase';
-import { invalidateTrackCache } from '@/app/api/track-report/route';
+import { invalidateTrackCache } from '@/lib/trackCache';
 
 export const runtime = 'edge';
 
