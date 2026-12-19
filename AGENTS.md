@@ -49,3 +49,11 @@ Welcome, Agent. When working on this codebase, you MUST adhere to the following 
 - Always check the browser DOM or terminal output for hydration errors or edge-runtime crashes when introducing new dependencies.
 
 Follow these rules closely to ensure compatibility, security, and a beautiful user experience.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
