@@ -1,8 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Search, ShieldCheck, ShieldAlert, Activity, AlertCircle, FileText, Download, Share2, ExternalLink, MapPin } from "lucide-react";
-import { collection, query, where, getDocs, updateDoc, doc } from "firebase/firestore/lite";
 import { db, isMockMode } from "@/lib/firebase";
 import { generateComplaintPdf } from "@/lib/generateComplaintPdf";
 import { getLocalReportByTrackingCode, updateLocalReportStatus } from "@/lib/localStore";
@@ -22,6 +21,7 @@ export default function TrackCasePage() {
   const [error, setError] = useState("");
   const [isUpdating, setIsUpdating] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const hasSearchedInitialCode = useRef(false);
 
   const executeSearch = useCallback(async (codeToSearch) => {
     const rawCode = (codeToSearch || trackingCode || "").trim();
@@ -111,10 +111,12 @@ export default function TrackCasePage() {
   }, [trackingCode]);
 
   useEffect(() => {
+    if (hasSearchedInitialCode.current) return;
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const code = sanitizeTrackingCode(params.get("code") || "");
       if (code) {
+        hasSearchedInitialCode.current = true;
         queueMicrotask(() => {
           executeSearch(code);
         });
