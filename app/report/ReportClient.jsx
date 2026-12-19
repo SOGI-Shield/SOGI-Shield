@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { 
   Info, 
   ShieldCheck, 
@@ -108,6 +108,7 @@ export default function ReportPage() {
     return false;
   });
   const [turnstileToken, setTurnstileToken] = useState("");
+  const turnstileRef = useRef(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [activeTab, setActiveTab] = useState("all"); // 'all' | 'personal' | 'community'
@@ -411,7 +412,8 @@ export default function ReportPage() {
       // Turnstile verification (only enforced in production when not in mock mode)
       if (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && !isMockMode && process.env.NODE_ENV !== 'development') {
         if (!turnstileToken) {
-          throw new Error("Bot verification incomplete. Please wait or reload.");
+          turnstileRef.current?.reset?.();
+          throw new Error("Bot verification incomplete. Please wait a moment and try again.");
         }
         
         const tsRes = await fetch('/api/verify-turnstile', {
@@ -421,6 +423,8 @@ export default function ReportPage() {
         });
         const tsData = await tsRes.json();
         if (!tsData.success) {
+          setTurnstileToken("");
+          turnstileRef.current?.reset?.();
           throw new Error(tsData.message || "Failed anti-bot verification.");
         }
       }
@@ -1083,8 +1087,14 @@ export default function ReportPage() {
 
         {process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && (
           <Turnstile 
+            ref={turnstileRef}
             siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY} 
             onSuccess={(token) => setTurnstileToken(token)}
+            onExpire={() => {
+              setTurnstileToken("");
+              turnstileRef.current?.reset?.();
+            }}
+            onError={() => setTurnstileToken("")}
             options={{ action: 'submit_report', theme: 'dark' }}
           />
         )}
