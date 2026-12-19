@@ -57,6 +57,12 @@ export default function TrackCasePage() {
           setError("No incident found with this tracking code.");
         }
       } else {
+        if (!db) {
+          setError("Database connection is not initialized. Please reload the page.");
+          setIsSearching(false);
+          return;
+        }
+
         const { getDoc, doc } = await import("firebase/firestore/lite");
         
         // 1. Fetch the secret document by tracking code (Document ID)
@@ -69,7 +75,12 @@ export default function TrackCasePage() {
           return;
         }
         
-        const reportId = secretSnap.data().reportId;
+        const reportId = secretSnap.data()?.reportId;
+        if (!reportId) {
+          setError("Report reference is missing or invalid.");
+          setIsSearching(false);
+          return;
+        }
         
         // 2. Fetch the actual report
         const reportRef = doc(db, "reports", reportId);
@@ -86,8 +97,14 @@ export default function TrackCasePage() {
         setReport({ ...fullReport, _docId: reportId, trackingCode: code });
       }
     } catch (err) {
-      console.error(err);
-      setError("An error occurred while fetching the case.");
+      console.error("Case fetch error:", err);
+      if (err?.code === "permission-denied") {
+        setError("Access denied while fetching this case. Please check your tracking code.");
+      } else if (err?.code === "unavailable") {
+        setError("Network unavailable. Please check your connection and try again.");
+      } else {
+        setError(err?.message ? `An error occurred while fetching the case: ${err.message}` : "An error occurred while fetching the case.");
+      }
     } finally {
       setIsSearching(false);
     }
