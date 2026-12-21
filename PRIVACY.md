@@ -1,6 +1,6 @@
 # Privacy Policy — SOGI-Shield
 
-> **Effective Date:** October 2026 (Version 1.2.0)  
+> **Effective Date:** December 2026  
 > **Repository:** [github.com/SOGI-Shield/SOGI-Shield](https://github.com/SOGI-Shield/SOGI-Shield)  
 > **Live Application:** [sogi-shield.vercel.app/privacy](https://sogi-shield.vercel.app/privacy)  
 > **Automated Policy Route:** Requests to `/privacy.md`, `/PRIVACY.md`, or `/privacy-policy` automatically route to `/privacy`.
@@ -21,6 +21,8 @@ We operate under a strict **Zero-Touch** and **Zero-Logging** framework. We do n
 * ❌ **No Accounts or Passwords:** There is no registration, login, email verification, or phone number required to submit an incident or check tracking status.
 * ❌ **No Browser Fingerprinting:** We do not capture canvas fingerprints, audio fingerprints, battery status, or hardware telemetry.
 * ❌ **No Tracking Cookies or Analytics:** We use zero marketing trackers, zero advertising pixels, and zero third-party behavioral analytics (no Google Analytics, no Meta Pixel).
+* 🔒 **Strictly Necessary Security Storage & Cookies Only:** Where required by open-source security frameworks or anti-bot defenses (such as Cloudflare Turnstile), strictly necessary security cookies or session tokens may be used solely to verify human requests, mitigate abuse, and protect submissions. Local/development report caches stored in browser `localStorage` are encrypted at rest using the browser-native Web Crypto API (`AES-GCM`) and are immediately purged by the Panic Button.
+* 🍪 **User Choice Banner (`I Agree` vs. `Turn Off Cookies`):** On your first visit, our security notice lets you choose **I Agree** (saves preference locally) or **Turn Off Cookies**. Selecting **Turn Off Cookies** clears any accessible `document.cookie` entries and generates a local-only **SHA-256** digest via `crypto.subtle.digest("SHA-256", ...)` using the browser's high-resolution monotonic clock (`performance.timeOrigin + performance.now()`) combined with Web Crypto randomness (`crypto.getRandomValues()`), stored exclusively in `sessionStorage` with zero external requests.
 * ❌ **No Passive Device Profiling:** We never inspect your device storage or read ambient device sensors.
 
 ---
@@ -53,6 +55,7 @@ All detailed textual evidence, descriptions, and notes remain quarantined inside
 * **100% Offline & Manual Alternative:** You are never required to grant location permissions. You can always:
   1. Manually type your country and region.
   2. Search our offline dataset of over **1,200+ verified cities and districts** (sourced from Natural Earth & GeoNames) without sharing any location data with any service.
+* **Privacy-Preserving Search (`SHA-256²` + DuckDuckGo):** Live place lookups from the map and report fast-search compute a local double `SHA-256` hash (`SHA-256(SHA-256(query) + ":" + randomCode)`) in-browser before calling `/api/geocode` (which does not log raw queries). Optional external web verification links open **DuckDuckGo** directly instead of Google.
 
 ### Plus Code (Open Location Code) Sector Guarding
 To prevent micro-triangulation of specific households, shelters, or community centers:
@@ -78,7 +81,7 @@ To protect individuals and local communities from retaliation or geographic tria
 ## 🚨 5. Panic Button & In-Browser Ephemeral Operations
 
 * **Instant Panic Button:** Clicking the Emergency Panic Button immediately overwrites session memory, purges all `localStorage` and `sessionStorage`, replaces the browser history entry, and redirects the tab to an innocuous educational website (e.g., Wikipedia).
-* **Local In-Browser Complaint Generation:** The **Global Action Portal** generates formal United Nations (OHCHR) and local Human Rights Commission complaint PDFs entirely client-side using `jsPDF`. Your victim narrative, witness testimonies, and legal details remain strictly in your browser memory and never touch our servers.
+* **Local In-Browser Complaint Generation:** The **Global Action Portal** provides an interactive, 100% client-side complaint builder (anonymous-by-default identity toggle) that exports formatted `.TXT` letters and formal United Nations (OHCHR) / NHRI complaint PDFs entirely in browser memory using `jsPDF`. Nothing you type into the builder touches our servers, and local legal aid searches route privately through **DuckDuckGo**.
 * **Client-Side Incident Caution Graphics:** Emergency community warning cards are rendered client-side on HTML5 Canvas and saved directly to your local device for peer-to-peer distribution (via Signal, Telegram, or WhatsApp).
 
 ---

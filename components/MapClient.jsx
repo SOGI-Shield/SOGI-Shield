@@ -1,13 +1,14 @@
 "use client";
 import { useEffect, useState, useMemo, useCallback, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { MapContainer, TileLayer, Marker, Popup, CircleMarker, GeoJSON, useMapEvents, useMap, ZoomControl } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, Popup, CircleMarker, GeoJSON, Pane, useMapEvents, useMap, ZoomControl } from "react-leaflet";
 import MarkerClusterGroup from 'react-leaflet-cluster';
 import L from "leaflet";
 import { isValidWebUrl } from "@/lib/utils";
 import { getGeoJson } from "@/lib/geoDataService";
 import { subscribeReports, fetchAllReports, initBackgroundPoller } from "@/lib/reportsCache";
 import { decompressReport } from "@/lib/compress";
+import { buildSearchIntegrityHash, buildDuckDuckGoSearchUrl } from "@/lib/searchPrivacy";
 import { 
   Maximize2, 
   Minimize2, 
@@ -26,6 +27,27 @@ import {
   Calendar,
   ExternalLink
 } from "lucide-react";
+
+const BASE_MAPS = {
+  standard: {
+    label: "Standard",
+    url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    bg: "#aad3df",
+    maxNativeZoom: 18,
+  },
+  dark: {
+    label: "Dark Matter",
+    url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+    bg: "#0b1120",
+    maxNativeZoom: 19,
+  },
+  terrain: {
+    label: "Terrain",
+    url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
+    bg: "#c7d4b8",
+    maxNativeZoom: 17,
+  },
+};
 
 function MapEvents({ setZoom, setBounds }) {
   const map = useMapEvents({
@@ -118,9 +140,12 @@ export default function MapClient() {
   const [citiesData, setCitiesData] = useState(null);
   const [districtsData, setDistrictsData] = useState(null);
   const [activeLayer, setActiveLayer] = useState("all"); // 'all' | 'countries' | 'districts' | 'cities'
+  const [baseMap, setBaseMap] = useState("standard"); // 'standard' | 'dark' | 'terrain'
   const [showLayerMenu, setShowLayerMenu] = useState(false);
   const [showLegend, setShowLegend] = useState(false);
   const [citySearchQuery, setCitySearchQuery] = useState("");
+  const [isGeocodingSearch, setIsGeocodingSearch] = useState(false);
+  const [searchHashPreview, setSearchHashPreview] = useState("");
   const [focusTarget, setFocusTarget] = useState(null);
   const [currentZoom, setCurrentZoom] = useState(2);
   const [mapBounds, setMapBounds] = useState(null);
@@ -340,6 +365,28 @@ export default function MapClient() {
     }
   }, [countryStats]);
 
+  const handleLiveGeocodeSearch = useCallback(async () => {
+    const q = citySearchQuery.trim();
+    if (!q || isGeocodingSearch) return;
+    setIsGeocodingSearch(true);
+    try {
+      const { hash, code } = await buildSearchIntegrityHash(q);
+      setSearchHashPreview(hash.slice(0, 12));
+      const res = await fetch(
+        `/api/geocode?q=${encodeURIComponent(q)}&searchHash=${encodeURIComponent(hash)}&code=${encodeURIComponent(code)}`
+      );
+      const data = await res.json();
+      if (data?.success && typeof data.lat === "number" && typeof data.lng === "number") {
+        setFocusTarget({ lat: data.lat, lng: data.lng, zoom: 11, name: data.formattedAddress || q });
+        setCitySearchQuery("");
+      }
+    } catch (err) {
+      console.warn("Live geocode search error:", err);
+    } finally {
+      setIsGeocodingSearch(false);
+    }
+  }, [citySearchQuery, isGeocodingSearch]);
+
   const toggleFullscreen = () => {
     setIsFullscreen(!isFullscreen);
   };
@@ -361,7 +408,13 @@ export default function MapClient() {
                 type="text"
                 value={citySearchQuery}
                 onChange={(e) => setCitySearchQuery(e.target.value)}
-                placeholder="Search 1,200+ cities & grids..."
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleLiveGeocodeSearch();
+                  }
+                }}
+                placeholder="Search 1,200+ cities, Plus Codes..."
                 className="bg-transparent text-xs text-white placeholder:text-slate-400 focus:outline-none w-full"
               />
               {citySearchQuery && (
@@ -376,38 +429,67 @@ export default function MapClient() {
               )}
             </div>
 
-            {/* Instant City Search Dropdown */}
-            {searchResults.length > 0 && (
+            {/* Instant City Search Dropdown + Encrypted Geocode & DuckDuckGo Fallback */}
+            {citySearchQuery.trim().length >= 2 && (
               <div className="absolute top-full mt-1.5 left-0 w-full bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-xl shadow-2xl overflow-hidden z-50 text-left">
-                <div className="p-1.5 text-[10px] font-bold text-slate-400 border-b border-white/5 uppercase tracking-wider flex items-center justify-between">
-                  <span>Natural Earth & GeoNames</span>
-                  <span>{searchResults.length} matches</span>
+                {searchResults.length > 0 && (
+                  <>
+                    <div className="p-1.5 text-[10px] font-bold text-slate-400 border-b border-white/5 uppercase tracking-wider flex items-center justify-between">
+                      <span>Natural Earth &amp; GeoNames</span>
+                      <span>{searchResults.length} matches</span>
+                    </div>
+                    {searchResults.map((city, idx) => {
+                      const [lng, lat] = city.geometry.coordinates;
+                      return (
+                        <button
+                          key={`search-city-${city.id || idx}-${lat}-${lng}-${idx}`}
+                          onClick={() => {
+                            setFocusTarget({ lat, lng, zoom: 11, name: city.properties.name });
+                            setCitySearchQuery("");
+                          }}
+                          className="w-full px-3 py-2 text-left hover:bg-slate-800 active:bg-slate-700 border-b border-white/5 last:border-0 transition-colors cursor-pointer group"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold text-white group-hover:text-mint">
+                              {city.properties.name}
+                            </span>
+                            <span className="text-[10px] font-mono text-mint bg-mint/15 px-1.5 py-0.5 rounded border border-mint/30">
+                              {city.properties.plusCode?.slice(0, 8)}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-400 truncate">
+                            {[city.properties.district, city.properties.country].filter(Boolean).join(", ")}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </>
+                )}
+                <div className="p-1.5 border-t border-white/10 bg-black/30 flex flex-col gap-1">
+                  <button
+                    type="button"
+                    onClick={handleLiveGeocodeSearch}
+                    disabled={isGeocodingSearch}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-iris/20 hover:bg-iris/30 text-iris-200 hover:text-white text-[11px] font-semibold flex items-center justify-between transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Search size={11} />
+                      <span>{isGeocodingSearch ? "Resolving..." : "Search live place (SHA-256² hashed)"}</span>
+                    </span>
+                    {searchHashPreview && (
+                      <span className="font-mono text-[9px] text-mint">#{searchHashPreview.slice(0, 6)}</span>
+                    )}
+                  </button>
+                  <a
+                    href={buildDuckDuckGoSearchUrl(citySearchQuery)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white text-[11px] font-semibold flex items-center justify-between transition-colors"
+                  >
+                    <span>Verify on DuckDuckGo (Private)</span>
+                    <ExternalLink size={11} className="text-mint" />
+                  </a>
                 </div>
-                {searchResults.map((city, idx) => {
-                  const [lng, lat] = city.geometry.coordinates;
-                  return (
-                    <button
-                      key={`search-city-${city.id || idx}-${lat}-${lng}-${idx}`}
-                      onClick={() => {
-                        setFocusTarget({ lat, lng, zoom: 11, name: city.properties.name });
-                        setCitySearchQuery("");
-                      }}
-                      className="w-full px-3 py-2 text-left hover:bg-slate-800 active:bg-slate-700 border-b border-white/5 last:border-0 transition-colors cursor-pointer group"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-white group-hover:text-mint">
-                          {city.properties.name}
-                        </span>
-                        <span className="text-[10px] font-mono text-mint bg-mint/15 px-1.5 py-0.5 rounded border border-mint/30">
-                          {city.properties.plusCode?.slice(0, 8)}
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-slate-400 truncate">
-                        {[city.properties.district, city.properties.country].filter(Boolean).join(", ")}
-                      </div>
-                    </button>
-                  );
-                })}
               </div>
             )}
           </div>
@@ -426,21 +508,49 @@ export default function MapClient() {
             </button>
 
             {showLayerMenu && (
-              <div className="absolute top-full mt-1.5 right-0 sm:left-0 bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-xl p-1 shadow-2xl flex flex-col gap-0.5 z-50 min-w-[120px]">
-                {["all", "countries", "districts", "cities"].map((layer) => (
-                  <button
-                    key={`layer-opt-${layer}`}
-                    onClick={() => {
-                      setActiveLayer(layer);
-                      setShowLayerMenu(false);
-                    }}
-                    className={`w-full px-2.5 py-1.5 rounded-lg text-left text-xs font-semibold capitalize transition-colors cursor-pointer ${
-                      activeLayer === layer ? "bg-iris text-white font-bold" : "text-slate-300 hover:bg-slate-800 hover:text-white"
-                    }`}
-                  >
-                    {layer}
-                  </button>
-                ))}
+              <div className="absolute top-full mt-1.5 right-0 sm:left-0 bg-slate-900/95 backdrop-blur-xl border border-slate-700/90 rounded-2xl p-2 shadow-2xl flex flex-col gap-2 z-50 min-w-[175px] animate-in fade-in duration-150">
+                <div>
+                  <span className="block px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Data Layers
+                  </span>
+                  <div className="flex flex-col gap-0.5">
+                    {["all", "countries", "districts", "cities"].map((layer) => (
+                      <button
+                        key={`layer-opt-${layer}`}
+                        onClick={() => {
+                          setActiveLayer(layer);
+                          setShowLayerMenu(false);
+                        }}
+                        className={`w-full px-2.5 py-1.5 rounded-lg text-left text-xs font-semibold capitalize transition-all active:scale-95 cursor-pointer ${
+                          activeLayer === layer ? "bg-iris text-white font-bold shadow-sm" : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                        }`}
+                      >
+                        {layer}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="border-t border-white/10 pt-2">
+                  <span className="block px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Basemap Style
+                  </span>
+                  <div className="flex flex-col gap-0.5">
+                    {Object.entries(BASE_MAPS).map(([key, cfg]) => (
+                      <button
+                        key={`basemap-opt-${key}`}
+                        onClick={() => {
+                          setBaseMap(key);
+                          setShowLayerMenu(false);
+                        }}
+                        className={`w-full px-2.5 py-1.5 rounded-lg text-left text-xs font-semibold transition-all active:scale-95 cursor-pointer ${
+                          baseMap === key ? "bg-mint/20 text-mint border border-mint/40 font-bold" : "text-slate-300 hover:bg-slate-800 hover:text-white border border-transparent"
+                        }`}
+                      >
+                        {cfg.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
           </div>
@@ -534,27 +644,36 @@ export default function MapClient() {
         attributionControl={false}
         zoomControl={false}
         className="w-full h-full rounded-xl z-0"
-        style={{ height: "100%", width: "100%", backgroundColor: "#aad3df" }}
+        style={{ height: "100%", width: "100%", backgroundColor: BASE_MAPS[baseMap]?.bg || "#aad3df" }}
       >
         <ZoomControl position="bottomright" />
         <MapEvents setZoom={setCurrentZoom} setBounds={setMapBounds} />
         <MapController focusTarget={focusTarget} />
         <MapUrlSync />
         <TileLayer
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          className="map-tiles"
+          key={`basemap-${baseMap}`}
+          url={BASE_MAPS[baseMap]?.url || BASE_MAPS.standard.url}
+          className={baseMap === "standard" ? "map-tiles" : ""}
           noWrap={true}
           keepBuffer={2}
           updateWhenIdle={true}
           updateWhenZooming={false}
-          maxNativeZoom={18}
+          maxNativeZoom={BASE_MAPS[baseMap]?.maxNativeZoom || 18}
           minZoom={2}
         />
+
+        {/* Explicit Pane Hierarchy (bottom -> top): Countries < Districts < Cities < Heatmaps < Incident Pins */}
+        <Pane name="countriesPane" style={{ zIndex: 250 }} />
+        <Pane name="districtsPane" style={{ zIndex: 320 }} />
+        <Pane name="citiesPane" style={{ zIndex: 410 }} />
+        <Pane name="heatmapPane" style={{ zIndex: 460 }} />
+        <Pane name="incidentsPane" style={{ zIndex: 620 }} />
         
         {/* Country Polygons (Risk & Incidents) */}
         {(activeLayer === "all" || activeLayer === "countries") && currentZoom < 8 && geoData && (
           <GeoJSON 
             data={geoData} 
+            pane="countriesPane"
             style={styleFeature} 
             onEachFeature={onEachFeature} 
             key={`countries-layer-${Object.keys(countryStats).length}`}
@@ -565,6 +684,7 @@ export default function MapClient() {
         {(activeLayer === "all" || activeLayer === "districts") && districtsData && currentZoom < 9 && (
           <GeoJSON
             data={districtsData}
+            pane="districtsPane"
             style={styleDistrictFeature}
             onEachFeature={onEachDistrictFeature}
             key={`districts-layer-${districtsData?.features?.length || 0}`}
@@ -579,6 +699,7 @@ export default function MapClient() {
           return (
             <CircleMarker
               key={`city-marker-${city.id || idx}-${lat}-${lng}-${idx}`}
+              pane="citiesPane"
               center={[lat, lng]}
               radius={currentZoom >= 7 ? 6 : (isCapital ? 5 : 3.5)}
               pathOptions={{
@@ -633,7 +754,7 @@ export default function MapClient() {
             const reportKey = `report-marker-${report.id || idx}-${idx}`;
             if (report.status === "PUBLIC_VERIFIED" && report.lat && report.lng && icons.coral) {
               return (
-                <Marker key={reportKey} position={[Number(report.lat), Number(report.lng)]} icon={icons.coral}>
+                <Marker key={reportKey} pane="incidentsPane" zIndexOffset={1000} position={[Number(report.lat), Number(report.lng)]} icon={icons.coral}>
                   <Popup>
                     <div className="text-slate-900 w-full max-w-[260px]">
                       <h3 className="font-bold text-base mb-1 wrap-break-word">{report.facilityName || "Verified Incident"}</h3>
@@ -653,7 +774,7 @@ export default function MapClient() {
               );
             } else if (report.status === "ACTION_IGNORED" && report.lat && report.lng && icons.grey) {
               return (
-                <Marker key={reportKey} position={[Number(report.lat), Number(report.lng)]} icon={icons.grey}>
+                <Marker key={reportKey} pane="incidentsPane" zIndexOffset={900} position={[Number(report.lat), Number(report.lng)]} icon={icons.grey}>
                   <Popup>
                     <div className="text-slate-900 w-full max-w-[260px]">
                       <div className="inline-block bg-iris/15 text-iris text-[10px] font-bold px-2 py-0.5 rounded mb-1.5 uppercase tracking-wide border border-iris/30">
@@ -678,6 +799,7 @@ export default function MapClient() {
               return (
                 <CircleMarker
                   key={reportKey}
+                  pane="heatmapPane"
                   center={[Number(report.lat), Number(report.lng)]}
                   radius={20}
                   fillColor="#00D99D"

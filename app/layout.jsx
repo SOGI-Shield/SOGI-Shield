@@ -1,6 +1,7 @@
 import localFont from "next/font/local";
 import "./globals.css";
 import Header from "@/components/Header";
+import SecurityStorageBanner from "@/components/SecurityStorageBanner";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Analytics } from "@vercel/analytics/react";
 
@@ -56,6 +57,7 @@ export default function RootLayout({ children }) {
         </div>
         <Analytics />
         <SpeedInsights />
+        <SecurityStorageBanner />
       </body>
     </html>
   );
