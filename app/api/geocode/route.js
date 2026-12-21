@@ -232,12 +232,16 @@ export async function GET(req) {
     const address = searchParams.get("address") || "";
     const region = searchParams.get("region") || "";
     const country = searchParams.get("country") || "";
+    const searchHash = searchParams.get("searchHash") || "";
 
     const result = await performForwardGeocode({ q, address, region, country });
     if (result.error) {
       return NextResponse.json({ success: false, message: result.error }, { status: result.status });
     }
-    return NextResponse.json(result, { headers: CACHE_HEADERS });
+    return NextResponse.json(
+      searchHash ? { ...result, searchHash: searchHash.slice(0, 64) } : result,
+      { headers: CACHE_HEADERS }
+    );
   } catch (err) {
     console.error("Geocoding GET route error:", err);
     return NextResponse.json({ success: false, message: "Internal server error" }, { status: 500 });

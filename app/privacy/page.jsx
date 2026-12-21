@@ -29,7 +29,7 @@ export default function PrivacyPolicy() {
           Privacy Policy
         </h1>
         <p className="text-base sm:text-lg text-slate-300">
-          Last updated: October 2026 (Version 1.2.0)
+          Last updated: December 2026
         </p>
         <div className="mt-3 inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-white/5 border border-white/10 text-slate-400">
           <span>Repository Policy Document:</span>
@@ -71,6 +71,8 @@ export default function PrivacyPolicy() {
               <li className="flex items-start gap-3"><span className="text-mint mt-0.5 font-bold">✕</span> <span><strong className="text-white">No IP Addresses:</strong> We do not log, retain, or transmit user IP addresses across edge workers or databases.</span></li>
               <li className="flex items-start gap-3"><span className="text-mint mt-0.5 font-bold">✕</span> <span><strong className="text-white">No User Accounts:</strong> There is no registration, password system, phone number requirement, or authentication state.</span></li>
               <li className="flex items-start gap-3"><span className="text-mint mt-0.5 font-bold">✕</span> <span><strong className="text-white">No Tracking Cookies or Analytics:</strong> Zero marketing pixels, zero behavioral cookies, and zero Google/Meta tracking scripts.</span></li>
+              <li className="flex items-start gap-3"><span className="text-mint mt-0.5 font-bold">✓</span> <span><strong className="text-white">Strictly Necessary Security Storage Only:</strong> Where required by open-source security frameworks or anti-bot defenses (such as Cloudflare Turnstile), strictly necessary security cookies or tokens may be used solely to prevent abuse. Any local/development report cache in <code className="text-slate-200 font-mono text-xs">localStorage</code> is encrypted at rest via Web Crypto <code className="text-slate-200 font-mono text-xs">AES-GCM</code> and wiped by the Panic Button.</span></li>
+              <li className="flex items-start gap-3"><span className="text-mint mt-0.5 font-bold">✓</span> <span><strong className="text-white">I Agree vs. Turn Off Cookies:</strong> On first visit, choosing <strong>Turn Off Cookies</strong> clears accessible <code className="text-slate-200 font-mono text-xs">document.cookie</code> entries and creates a local <code className="text-slate-200 font-mono text-xs">SHA-256</code> token derived from the browser&apos;s high-resolution monotonic clock (<code className="text-slate-200 font-mono text-xs">performance.timeOrigin + performance.now()</code>) and Web Crypto randomness (<code className="text-slate-200 font-mono text-xs">crypto.getRandomValues()</code>), stored only in <code className="text-slate-200 font-mono text-xs">sessionStorage</code>.</span></li>
               <li className="flex items-start gap-3"><span className="text-mint mt-0.5 font-bold">✕</span> <span><strong className="text-white">No Device Fingerprinting:</strong> We do not probe browser canvas, audio contexts, battery levels, or unique hardware identifiers.</span></li>
             </ul>
           </div>
@@ -140,7 +142,7 @@ export default function PrivacyPolicy() {
                 <span>Offline Reference &amp; Plus Codes</span>
               </div>
               <p className="text-slate-300 text-xs sm:text-sm leading-relaxed">
-                You can decline browser geolocation completely. Type manually or choose from <strong>1,200+ offline verified cities</strong>. Incidents are mapped via coarse <strong>Plus Codes</strong> (e.g., <code className="text-mint font-mono text-xs">7MJCQ966+22</code>) to eliminate pinpoint residential triangulation.
+                You can decline browser geolocation completely. Type manually or choose from <strong>1,200+ offline verified cities</strong>. Live place searches tag requests with a local double <code className="text-mint font-mono text-xs">SHA-256² + code</code> digest, optional external checks use <strong>DuckDuckGo</strong>, and incidents are mapped via coarse <strong>Plus Codes</strong> (e.g., <code className="text-mint font-mono text-xs">7MJCQ966+22</code>) to eliminate pinpoint residential triangulation.
               </p>
             </div>
           </div>
@@ -178,8 +180,9 @@ export default function PrivacyPolicy() {
             The <strong className="text-white">Global Action Portal</strong> provides UN OHCHR and national human rights complaint drafting entirely in client-side memory:
           </p>
           <ul className="list-disc list-inside space-y-2 text-slate-400 ml-2 marker:text-mint text-xs sm:text-sm leading-relaxed">
-            <li>Complaint PDFs are assembled directly in your browser using <code className="text-slate-300 font-mono text-xs">jsPDF</code>.</li>
+            <li>Interactive complaint builder defaults to withholding your personal identity and exports both <code className="text-slate-300 font-mono text-xs">.TXT</code> letters and formal PDF dossiers directly in your browser using <code className="text-slate-300 font-mono text-xs">jsPDF</code>.</li>
             <li>Victim narratives, legal arguments, and contact points never touch SOGI-Shield servers or Firebase.</li>
+            <li>Local legal aid discovery routes privately through <strong>DuckDuckGo</strong> rather than Google.</li>
             <li>Community caution graphics are generated client-side on HTML5 Canvas and saved directly to your local file system for encrypted peer-to-peer sharing.</li>
           </ul>
         </section>
@@ -217,7 +220,7 @@ export default function PrivacyPolicy() {
           </p>
           <div className="flex flex-wrap justify-center gap-3 sm:gap-4 relative z-10">
             <a
-              href="https://github.com/Shubham-hahh/SOGI-Shield/blob/main/PRIVACY.md"
+              href="https://github.com/SOGI-Shield/SOGI-Shield/blob/main/PRIVACY.md"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 bg-slate-800/80 hover:bg-slate-700/80 text-white font-bold py-2.5 sm:py-3 px-5 sm:px-6 rounded-xl transition-all border border-mint/30 uppercase tracking-wider text-xs"
@@ -226,7 +229,7 @@ export default function PrivacyPolicy() {
               <span>Read PRIVACY.md in Repository</span>
             </a>
             <a
-              href="https://github.com/SOGI/SOGI-Shield"
+              href="https://github.com/SOGI-Shield/SOGI-Shield"
               target="_blank"
               rel="noopener noreferrer"
               className="bg-black/50 hover:bg-black/70 text-white font-bold py-2.5 sm:py-3 px-5 sm:px-6 rounded-xl transition-all border border-white/20 uppercase tracking-widest text-xs inline-flex items-center gap-2"
@@ -234,7 +237,7 @@ export default function PrivacyPolicy() {
               <span>Audit Source Code</span>
             </a>
             <Link
-              href="https://github.com/SOGI-Shield/SOGI-Shield"
+              href="/"
               className="bg-coral hover:opacity-95 text-white font-bold py-2.5 sm:py-3 px-5 sm:px-6 rounded-xl transition-all shadow-[0_0_20px_rgba(251,78,119,0.4)] hover:shadow-[0_0_30px_rgba(251,78,119,0.6)] border border-coral/40 uppercase tracking-widest text-xs active:scale-95 inline-flex items-center"
             >
               Return to Safety

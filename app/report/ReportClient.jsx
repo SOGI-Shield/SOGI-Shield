@@ -42,6 +42,7 @@ import CommunityCautionCard from "@/components/CommunityCautionCard";
 import RegionalImpactPreview from "@/components/RegionalImpactPreview";
 import EvidenceLockerResources from "@/components/EvidenceLockerResources";
 import { getGeoJson } from "@/lib/geoDataService";
+import { buildSearchIntegrityHash, buildDuckDuckGoSearchUrl } from "@/lib/searchPrivacy";
 
 const NARRATIVE_STARTERS = [
   {
@@ -1170,32 +1171,84 @@ export default function ReportPage() {
               )}
             </div>
 
-            {showCityDropdown && cityFilterResults.length > 0 && (
+            {showCityDropdown && citySearchInput.trim().length >= 2 && (
               <div className="absolute top-full mt-1.5 left-0 w-full bg-slate-900 border border-slate-700 rounded-xl shadow-2xl overflow-hidden z-30">
-                <div className="p-1.5 text-[10px] font-bold text-slate-400 border-b border-white/5 uppercase tracking-wider flex items-center justify-between">
-                  <span>Natural Earth & GeoNames Open Grids</span>
-                  <span>Click to auto-fill</span>
-                </div>
-                {cityFilterResults.map((city, idx) => (
-                  <button
-                    key={`report-city-${city.id || idx}-${idx}`}
-                    type="button"
-                    onClick={() => handleSelectCityGrid(city)}
-                    className="w-full px-3 py-2 text-left hover:bg-slate-800 border-b border-white/5 last:border-0 transition-colors flex items-center justify-between group cursor-pointer"
-                  >
-                    <div>
-                      <div className="text-xs font-bold text-white group-hover:text-mint">
-                        {city.properties.name}
-                      </div>
-                      <div className="text-[11px] text-slate-400">
-                        {[city.properties.district, city.properties.country].filter(Boolean).join(", ")}
-                      </div>
+                {cityFilterResults.length > 0 && (
+                  <>
+                    <div className="p-1.5 text-[10px] font-bold text-slate-400 border-b border-white/5 uppercase tracking-wider flex items-center justify-between">
+                      <span>Natural Earth &amp; GeoNames Open Grids</span>
+                      <span>Click to auto-fill</span>
                     </div>
-                    <span className="text-[10px] font-mono text-mint bg-mint/10 px-1.5 py-0.5 rounded border border-mint/20">
-                      {city.properties.plusCode?.slice(0, 8)}
+                    {cityFilterResults.map((city, idx) => (
+                      <button
+                        key={`report-city-${city.id || idx}-${idx}`}
+                        type="button"
+                        onClick={() => handleSelectCityGrid(city)}
+                        className="w-full px-3 py-2 text-left hover:bg-slate-800 border-b border-white/5 last:border-0 transition-colors flex items-center justify-between group cursor-pointer"
+                      >
+                        <div>
+                          <div className="text-xs font-bold text-white group-hover:text-mint">
+                            {city.properties.name}
+                          </div>
+                          <div className="text-[11px] text-slate-400">
+                            {[city.properties.district, city.properties.country].filter(Boolean).join(", ")}
+                          </div>
+                        </div>
+                        <span className="text-[10px] font-mono text-mint bg-mint/10 px-1.5 py-0.5 rounded border border-mint/20">
+                          {city.properties.plusCode?.slice(0, 8)}
+                        </span>
+                      </button>
+                    ))}
+                  </>
+                )}
+                <div className="p-1.5 border-t border-white/10 bg-black/30 flex flex-col gap-1">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const q = citySearchInput.trim();
+                      if (!q) return;
+                      try {
+                        const { hash, code } = await buildSearchIntegrityHash(q);
+                        const res = await fetch(
+                          `/api/geocode?q=${encodeURIComponent(q)}&searchHash=${encodeURIComponent(hash)}&code=${encodeURIComponent(code)}`
+                        );
+                        const data = await res.json();
+                        if (data?.success && typeof data.lat === "number" && typeof data.lng === "number") {
+                          const parts = (data.formattedAddress || "").split(",").map((s) => s.trim()).filter(Boolean);
+                          const country = data.country || parts[parts.length - 1] || "";
+                          const region = data.region || parts[0] || q;
+                          setFormData((prev) => ({ ...prev, country: country || prev.country, region: region || prev.region }));
+                          setDetectedCoords({ lat: data.lat, lng: data.lng, plusCode: data.plusCode || encodePlusCode(data.lat, data.lng) });
+                          setDetectedLocationInfo({
+                            error: false,
+                            message: `Verified via SHA-256² lookup (#${hash.slice(0, 8)}): ${data.formattedAddress || q}`
+                          });
+                          setShowCityDropdown(false);
+                          setCitySearchInput("");
+                        } else {
+                          setDetectedLocationInfo({ error: true, message: data?.message || "Could not locate that place." });
+                        }
+                      } catch {
+                        setDetectedLocationInfo({ error: true, message: "Network error during location lookup." });
+                      }
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-iris/20 hover:bg-iris/30 text-iris-200 hover:text-white text-[11px] font-semibold flex items-center justify-between transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Search size={11} />
+                      <span>Lookup unlisted place (SHA-256² + code)</span>
                     </span>
                   </button>
-                ))}
+                  <a
+                    href={buildDuckDuckGoSearchUrl(citySearchInput)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white text-[11px] font-semibold flex items-center justify-between transition-colors"
+                  >
+                    <span>Verify location on DuckDuckGo (Private)</span>
+                    <ExternalLink size={11} className="text-mint" />
+                  </a>
+                </div>
               </div>
             )}
           </div>
