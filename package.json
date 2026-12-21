@@ -24,7 +24,7 @@
     "jspdf": "^4.2.1",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.88.0",
-    "next": "^16.5.1",
+    "next": "^16.5.3",
     "qrcode": "^1.5.4",
     "react": "^19",
     "react-dom": "^19",
