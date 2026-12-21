@@ -2,8 +2,6 @@
 
 A privacy-first, zero-touch, open-source web application dedicated to global LGBTQ+ / non-binary human rights reporting, documentation, and institutional accountability.
 
-**Current Version:** `1.2.10` · **Live App:** [sogi-shield.vercel.app](https://sogi-shield.vercel.app)
-
 ## 🛡️ Core Features
 
 - **Zero-Touch Automated Classification**: No manual moderation. Reports are automatically classified into:
