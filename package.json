@@ -23,7 +23,7 @@
     "firebase-admin": "^14.7.0",
     "jspdf": "^4.2.1",
     "leaflet": "^1.9.4",
-    "lucide-react": "^1.88.0",
+    "lucide-react": "^1.96.0",
     "next": "^16.5.3",
     "qrcode": "^1.5.4",
     "react": "^19",
@@ -45,7 +45,7 @@
     "postcss": "^8",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.1.2",
-    "wrangler": "^4.176.0"
+    "wrangler": "^4.177.0"
   },
   "allowScripts": {
     "core-js@3.50.0": true,
